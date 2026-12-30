@@ -19,6 +19,7 @@ import { methodNotAllowed } from './utils/httpError.js';
 
 export function createApp(): Express {
   const app = express();
+  app.set('trust proxy', 1);
 
   // 1. Request ID
   app.use(requestIdMiddleware);
