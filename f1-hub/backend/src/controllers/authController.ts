@@ -6,7 +6,7 @@ import {
 } from '../middleware/csrfMiddleware.js';
 import {
   ACCESS_COOKIE_NAME,
-  getAuthenticatedProfile,
+  getAuthenticatedProfile,  
   loginUser,
   logoutSession,
   REFRESH_COOKIE_NAME,
