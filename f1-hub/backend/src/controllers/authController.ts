@@ -2,6 +2,7 @@ import type { CookieOptions, Request, Response } from 'express';
 import { getEnvConfig } from '../config/env.js';
 import {
   CSRF_COOKIE_NAME,
+  getCsrfCookieOptions,
   issueCsrfCookie,
 } from '../middleware/csrfMiddleware.js';
 import {
@@ -19,7 +20,7 @@ function getAuthCookieOptions(maxAgeMs: number): CookieOptions {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: isProd ? 'strict' : 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     path: '/',
     maxAge: maxAgeMs,
   };
@@ -45,15 +46,12 @@ function setAuthCookies(
 }
 
 function clearAuthCookies(res: Response): void {
-  const isProd = getEnvConfig().nodeEnv === 'production';
-  const base: CookieOptions = {
-    secure: isProd,
-    sameSite: isProd ? 'strict' : 'lax',
-    path: '/',
-  };
-  res.clearCookie(ACCESS_COOKIE_NAME, { ...base, httpOnly: true });
-  res.clearCookie(REFRESH_COOKIE_NAME, { ...base, httpOnly: true });
-  res.clearCookie(CSRF_COOKIE_NAME, { ...base, httpOnly: false });
+  const { maxAge: _authMaxAge, ...authClearOptions } = getAuthCookieOptions(0);
+  const { maxAge: _csrfMaxAge, ...csrfClearOptions } = getCsrfCookieOptions();
+
+  res.clearCookie(ACCESS_COOKIE_NAME, authClearOptions);
+  res.clearCookie(REFRESH_COOKIE_NAME, authClearOptions);
+  res.clearCookie(CSRF_COOKIE_NAME, csrfClearOptions);
 }
 
 export function handleGetCsrfToken(_req: Request, res: Response): void {

@@ -17,7 +17,7 @@ export function getCsrfCookieOptions(): CookieOptions {
   return {
     httpOnly: false,
     secure: isProd,
-    sameSite: isProd ? 'strict' : 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };

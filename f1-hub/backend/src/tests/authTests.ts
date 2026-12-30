@@ -23,21 +23,64 @@ interface HttpResult {
   status: number;
   headers: http.IncomingHttpHeaders;
   cookies: Record<string, string>;
+  rawCookies: Record<string, string>;
   body: Record<string, unknown>;
 }
 
-function parseSetCookies(setCookieHeader: string[] | undefined): Record<string, string> {
-  const map: Record<string, string> = {};
+function parseSetCookies(setCookieHeader: string[] | undefined): {
+  cookies: Record<string, string>;
+  rawCookies: Record<string, string>;
+} {
+  const cookies: Record<string, string> = {};
+  const rawCookies: Record<string, string> = {};
   for (const line of setCookieHeader ?? []) {
     const firstPart = line.split(';')[0] ?? '';
     const eqIdx = firstPart.indexOf('=');
     if (eqIdx > 0) {
       const name = firstPart.slice(0, eqIdx).trim();
       const val = firstPart.slice(eqIdx + 1).trim();
-      map[name] = val;
+      cookies[name] = val;
+      rawCookies[name] = line;
     }
   }
-  return map;
+  return { cookies, rawCookies };
+}
+
+function assertCookieAttributes(
+  rawCookie: string | undefined,
+  expected: {
+    httpOnly: boolean;
+    secure: boolean;
+    sameSite: 'Lax' | 'None';
+    path?: string;
+    cleared?: boolean;
+  }
+): void {
+  assert.ok(rawCookie, 'Expected Set-Cookie header to be present');
+  const parts = rawCookie.split(';').map((part) => part.trim());
+  const lowerParts = parts.map((part) => part.toLowerCase());
+
+  assert.equal(lowerParts.includes('httponly'), expected.httpOnly);
+  assert.equal(lowerParts.includes('secure'), expected.secure);
+  assert.ok(
+    lowerParts.includes(`samesite=${expected.sameSite.toLowerCase()}`),
+    `Expected SameSite=${expected.sameSite} in "${rawCookie}"`
+  );
+  assert.ok(
+    lowerParts.includes(`path=${(expected.path ?? '/').toLowerCase()}`),
+    `Expected Path=${expected.path ?? '/'} in "${rawCookie}"`
+  );
+
+  if (expected.cleared) {
+    const [nameValue] = parts;
+    const eqIdx = nameValue.indexOf('=');
+    const val = eqIdx >= 0 ? nameValue.slice(eqIdx + 1) : '';
+    assert.equal(val, '');
+    assert.ok(
+      lowerParts.some((part) => part.startsWith('expires=thu, 01 jan 1970')),
+      `Expected expired cookie in "${rawCookie}"`
+    );
+  }
 }
 
 function sendReq(
@@ -71,10 +114,12 @@ function sendReq(
         res.on('data', (c) => chunks.push(Buffer.from(c)));
         res.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8');
+          const parsedCookies = parseSetCookies(res.headers['set-cookie']);
           resolve({
             status: res.statusCode ?? 0,
             headers: res.headers,
-            cookies: parseSetCookies(res.headers['set-cookie']),
+            cookies: parsedCookies.cookies,
+            rawCookies: parsedCookies.rawCookies,
             body: text ? (JSON.parse(text) as Record<string, unknown>) : {},
           });
         });
@@ -272,6 +317,21 @@ async function runAuthTests(): Promise<void> {
     assert.ok(reg.cookies.f1hub_access);
     assert.ok(reg.cookies.f1hub_refresh);
     assert.ok(reg.cookies.f1hub_csrf);
+    assertCookieAttributes(reg.rawCookies.f1hub_access, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax',
+    });
+    assertCookieAttributes(reg.rawCookies.f1hub_refresh, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax',
+    });
+    assertCookieAttributes(reg.rawCookies.f1hub_csrf, {
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax',
+    });
 
     const storedLando = users.find((u) => u.email === 'lando@f1hub.local');
     assert.ok(storedLando && storedLando.passwordHash);
@@ -384,6 +444,24 @@ async function runAuthTests(): Promise<void> {
       headers: { 'X-CSRF-Token': landoLogin.cookies.f1hub_csrf },
     });
     assert.equal(logoutRes.status, 200);
+    assertCookieAttributes(logoutRes.rawCookies.f1hub_access, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax',
+      cleared: true,
+    });
+    assertCookieAttributes(logoutRes.rawCookies.f1hub_refresh, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax',
+      cleared: true,
+    });
+    assertCookieAttributes(logoutRes.rawCookies.f1hub_csrf, {
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax',
+      cleared: true,
+    });
 
     const refreshAfterLogout = await sendReq(port, 'POST', '/auth/refresh', {
       cookies: {
@@ -471,6 +549,108 @@ async function runAuthTests(): Promise<void> {
       headers: { 'X-CSRF-Token': adminLogin.cookies.f1hub_csrf },
     });
     assert.equal(adminDelete.status, 204);
+
+    // 13. Production cross-site cookie configuration (SameSite=None; Secure; matching clearCookie)
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevAccessSecret = process.env.JWT_ACCESS_SECRET;
+    const prevRefreshSecret = process.env.JWT_REFRESH_SECRET;
+    process.env.NODE_ENV = 'production';
+    process.env.JWT_ACCESS_SECRET = 'prod-test-access-secret-at-least-32-chars!';
+    process.env.JWT_REFRESH_SECRET = 'prod-test-refresh-secret-at-least-32-chars!';
+
+    try {
+      const prodCsrf = await sendReq(port, 'GET', '/auth/csrf');
+      assert.equal(prodCsrf.status, 200);
+      assertCookieAttributes(prodCsrf.rawCookies.f1hub_csrf, {
+        httpOnly: false,
+        secure: true,
+        sameSite: 'None',
+      });
+
+      const prodLogin = await sendReq(port, 'POST', '/auth/login', {
+        body: {
+          email: 'admin@f1hub.local',
+          password: 'AdminPass123!',
+        },
+      });
+      assert.equal(prodLogin.status, 200);
+      assertCookieAttributes(prodLogin.rawCookies.f1hub_access, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+      });
+      assertCookieAttributes(prodLogin.rawCookies.f1hub_refresh, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+      });
+      assertCookieAttributes(prodLogin.rawCookies.f1hub_csrf, {
+        httpOnly: false,
+        secure: true,
+        sameSite: 'None',
+      });
+
+      const prodRefresh = await sendReq(port, 'POST', '/auth/refresh', {
+        cookies: {
+          f1hub_refresh: prodLogin.cookies.f1hub_refresh,
+          f1hub_csrf: prodLogin.cookies.f1hub_csrf,
+        },
+        headers: { 'X-CSRF-Token': prodLogin.cookies.f1hub_csrf },
+      });
+      assert.equal(prodRefresh.status, 200);
+      assertCookieAttributes(prodRefresh.rawCookies.f1hub_access, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+      });
+      assertCookieAttributes(prodRefresh.rawCookies.f1hub_refresh, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+      });
+      assertCookieAttributes(prodRefresh.rawCookies.f1hub_csrf, {
+        httpOnly: false,
+        secure: true,
+        sameSite: 'None',
+      });
+
+      const prodLogout = await sendReq(port, 'POST', '/auth/logout', {
+        cookies: {
+          f1hub_access: prodRefresh.cookies.f1hub_access,
+          f1hub_refresh: prodRefresh.cookies.f1hub_refresh,
+          f1hub_csrf: prodRefresh.cookies.f1hub_csrf,
+        },
+        headers: { 'X-CSRF-Token': prodRefresh.cookies.f1hub_csrf },
+      });
+      assert.equal(prodLogout.status, 200);
+      assertCookieAttributes(prodLogout.rawCookies.f1hub_access, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        cleared: true,
+      });
+      assertCookieAttributes(prodLogout.rawCookies.f1hub_refresh, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        cleared: true,
+      });
+      assertCookieAttributes(prodLogout.rawCookies.f1hub_csrf, {
+        httpOnly: false,
+        secure: true,
+        sameSite: 'None',
+        cleared: true,
+      });
+    } finally {
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+
+      if (prevAccessSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
+      else process.env.JWT_ACCESS_SECRET = prevAccessSecret;
+
+      if (prevRefreshSecret === undefined) delete process.env.JWT_REFRESH_SECRET;
+      else process.env.JWT_REFRESH_SECRET = prevRefreshSecret;
+    }
 
     console.log(
       'ALL AUTH & AUTHORIZATION TESTS PASSED (register, login, cookies, CSRF, rotation, revocation, RBAC, escalation)'
