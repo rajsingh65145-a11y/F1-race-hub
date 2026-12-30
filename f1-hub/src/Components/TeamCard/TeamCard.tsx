@@ -16,9 +16,7 @@ function TeamCard({ team, position }: TeamCardProps) {
         <span className="driver-position">P{position}</span>
 
         <h3 className="team-name">{team.name}</h3>
-        <p className="card-muted">
-          {team.country} · {team.engine} power
-        </p>
+        <p className="card-muted">{team.country}</p>
 
         <p className="team-points">
           {team.points}

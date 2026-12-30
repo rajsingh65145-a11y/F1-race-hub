@@ -1,0 +1,9 @@
+[
+  {
+    "id": "dev-user-1",
+    "username": "race_engineer",
+    "favouriteDriver": "norris",
+    "favouriteTeam": "mclaren",
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  }
+]

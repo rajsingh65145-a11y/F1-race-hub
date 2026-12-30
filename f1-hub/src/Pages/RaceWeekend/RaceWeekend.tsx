@@ -1,15 +1,15 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import TyreGuide from '../../Components/TyreGuide/TyreGuide';
 import TyreStrategy from '../../Components/TyreStrategy/TyreStrategy';
-import { circuits } from '../../data/circuits';
-import { Link, useParams } from 'react-router-dom';
 import Countdown from '../../Components/Countdown/Countdown';
 import FilterChips from '../../Components/FilterChips/FilterChips';
 import QualifyingResults from '../../Components/QualifyingResults/QualifyingResults';
 import RaceResults from '../../Components/RaceResults/RaceResults';
 import RecentResult from '../../Components/RecentResult/RecentResult';
-import { races } from '../../data/races';
-import { drivers } from '../../data/drivers';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import EmptyState from '../../Components/EmptyState/EmptyState';
+import { useF1Data } from '../../hooks/useF1Data';
 import { formatSession } from '../../utils/dates';
 import type { Race } from '../../types/f1';
 import '../../styles/profile.css';
@@ -18,7 +18,7 @@ import '../../styles/cards.css';
 
 const MS_PER_HOUR = 1000 * 60 * 60;
 
-// How many hours before qualifying each session starts (estimated)
+// How many hours before qualifying each session starts (estimated fallback)
 const standardSessions = [
   { name: 'Practice 1', hoursBeforeQuali: 27.5 },
   { name: 'Practice 2', hoursBeforeQuali: 24 },
@@ -73,8 +73,53 @@ function getSessionStatus(index: number, nextIndex: number): TimelineStatus {
 
 function RaceWeekend() {
   const { raceId } = useParams();
+  const { loading, error, refresh, races, drivers, circuits, loadRaceDetails } =
+    useF1Data();
   const [activeTab, setActiveTab] = useState('race');
+  const [detailsLoading, setDetailsLoading] = useState(false);
+
   const race = races.find((r) => r.id === raceId);
+
+  useEffect(() => {
+    if (!race || race.status !== 'completed') {
+      return;
+    }
+    const needsFullResults = !race.results || race.results.length <= 3;
+    const needsQualifying = !race.qualifying;
+    if (!needsFullResults && !needsQualifying) {
+      return;
+    }
+
+    let cancelled = false;
+    setDetailsLoading(true);
+    loadRaceDetails(race.id)
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setDetailsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [race?.id, race?.status]);
+
+  if (loading && races.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && races.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load race weekend"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
 
   if (!race) {
     return (
@@ -93,43 +138,46 @@ function RaceWeekend() {
   const now = new Date();
   const nextIndex = sessions.findIndex((session) => session.time > now);
 
-  // What to show inside the "Results" section (completed races only)
   let resultsContent: ReactNode = null;
 
-  if (race.status === 'completed' && race.results) {
-    if (activeTab === 'tyres') {
+  if (race.status === 'completed') {
+    if (detailsLoading && (!race.results || race.results.length <= 3)) {
+      resultsContent = <p className="card-note">Loading full race classification…</p>;
+    } else if (activeTab === 'tyres') {
       resultsContent = (
         <>
           <TyreGuide />
-          {race.strategies ? (
+          {race.strategies && race.strategies.length > 0 ? (
             <TyreStrategy race={race} drivers={drivers} />
           ) : (
             <p className="card-note">
-              Tyre strategy data is not available for this race in the demo.
+              Tyre strategy data is not available for this race from OpenF1.
             </p>
           )}
         </>
       );
     } else if (activeTab === 'qualifying') {
-      resultsContent = race.qualifying ? (
-        <QualifyingResults qualifying={race.qualifying} drivers={drivers} />
-      ) : (
-        <p className="card-note">
-          Detailed qualifying data is not available for this race in the demo.
-        </p>
-      );
-    } else if (race.results.length > 3) {
+      resultsContent =
+        race.qualifying && race.qualifying.length > 0 ? (
+          <QualifyingResults qualifying={race.qualifying} drivers={drivers} />
+        ) : (
+          <p className="card-note">
+            Detailed qualifying data is not available for this race.
+          </p>
+        );
+    } else if (race.results && race.results.length > 3) {
       resultsContent = <RaceResults race={race} drivers={drivers} />;
+    } else if (race.results && race.results.length > 0) {
+      resultsContent = (
+        <div className="weekend-result">
+          <RecentResult race={race} drivers={drivers} eyebrow="Race Result" />
+        </div>
+      );
     } else {
       resultsContent = (
-        <>
-          <div className="weekend-result">
-            <RecentResult race={race} drivers={drivers} eyebrow="Race Result" />
-          </div>
-          <p className="card-note">
-            Only the podium is available for this race in the demo.
-          </p>
-        </>
+        <p className="card-note">
+          Official race results have not been published yet.
+        </p>
       );
     }
   }
@@ -157,15 +205,15 @@ function RaceWeekend() {
           </p>
           <h1 className="weekend-title">{race.name}</h1>
           <p className="card-muted">
-  {circuit ? (
-    <Link to={`/circuits/${circuit.id}`} className="inline-link">
-      {race.circuit}
-    </Link>
-  ) : (
-    race.circuit
-  )}{' '}
-  · {race.city}, {race.country}
-</p>
+            {circuit ? (
+              <Link to={`/circuits/${circuit.id}`} className="inline-link">
+                {race.circuit}
+              </Link>
+            ) : (
+              race.circuit
+            )}{' '}
+            · {race.city}, {race.country}
+          </p>
           {race.status === 'upcoming' && <Countdown targetDate={race.raceDate} />}
         </div>
       </section>
@@ -213,7 +261,7 @@ function RaceWeekend() {
               })}
             </ol>
             <p className="card-note">
-              Times shown in your local timezone (session times are estimated)
+              Times shown in your local timezone
             </p>
           </>
         )}

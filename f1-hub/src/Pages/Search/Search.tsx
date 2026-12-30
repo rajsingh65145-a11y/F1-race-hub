@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SearchBar from '../../Components/SearchBar/SearchBar';
 import EmptyState from '../../Components/EmptyState/EmptyState';
-import { searchEntries } from '../../utils/searchIndex';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import { useF1Data } from '../../hooks/useF1Data';
+import { buildSearchIndex, searchEntries } from '../../utils/searchIndex';
 import '../../styles/search.css';
 import '../../styles/controls.css';
 
@@ -16,15 +18,43 @@ const groups = [
 const suggestions = ['hamilton', 'ferrari', 'monza', 'sprint', 'united states'];
 
 function Search() {
+  const { loading, error, refresh, drivers, constructorStandings, races, circuits } =
+    useF1Data();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') || '';
 
-  // replace: true, so typing does not add a Back-button entry for every letter
+  const searchIndex = useMemo(
+    () =>
+      buildSearchIndex({
+        drivers,
+        constructorStandings,
+        races,
+        circuits,
+      }),
+    [drivers, constructorStandings, races, circuits]
+  );
+
+  if (loading && drivers.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && drivers.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load search index"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
+
   function handleChange(value: string) {
     setSearchParams(value ? { q: value } : {}, { replace: true });
   }
 
-  const results = searchEntries(query);
+  const results = searchEntries(query, searchIndex);
 
   let content: ReactNode;
 
@@ -45,17 +75,17 @@ function Search() {
         </div>
       </div>
     );
-  }  else if (results.length === 0) {
-  content = (
-    <EmptyState
-      icon="🔍"
-      title={`No results for “${query}”`}
-      message="Check the spelling, or try a driver, team, race or circuit name."
-      actionLabel="Clear search"
-      onAction={() => handleChange('')}
-    />
-  );
-} else {
+  } else if (results.length === 0) {
+    content = (
+      <EmptyState
+        icon="🔍"
+        title={`No results for “${query}”`}
+        message="Check the spelling, or try a driver, team, race or circuit name."
+        actionLabel="Clear search"
+        onAction={() => handleChange('')}
+      />
+    );
+  } else {
     content = (
       <div>
         <p className="search-summary">

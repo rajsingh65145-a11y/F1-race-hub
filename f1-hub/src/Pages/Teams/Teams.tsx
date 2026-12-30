@@ -1,16 +1,44 @@
+import { useEffect } from 'react';
 import ConstructorTable from '../../Components/ConstructorTable/ConstructorTable';
 import TeamCard from '../../Components/TeamCard/TeamCard';
-import { constructorStandings } from '../../data/teams';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import EmptyState from '../../Components/EmptyState/EmptyState';
+import { useF1Data } from '../../hooks/useF1Data';
 import '../../styles/teams.css';
 import '../../styles/cards.css';
 
 function Teams() {
+  const { loading, error, refresh, constructorStandings, seasonYear, ensureSeasonResults } =
+    useF1Data();
+
+  useEffect(() => {
+    if (!loading && constructorStandings.length > 0) {
+      void ensureSeasonResults();
+    }
+  }, [loading, constructorStandings.length, ensureSeasonResults]);
+
+  if (loading && constructorStandings.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && constructorStandings.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load teams"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
+
   return (
     <div className="teams-page">
       <header className="page-header">
         <h1 className="page-title">Teams</h1>
         <p className="page-subtitle">
-          {constructorStandings.length} constructors · 2026 season
+          {constructorStandings.length} constructors · {seasonYear} season
         </p>
       </header>
 

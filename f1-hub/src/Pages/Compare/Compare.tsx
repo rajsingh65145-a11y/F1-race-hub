@@ -1,9 +1,12 @@
+import { useEffect } from 'react';
 import '../../styles/controls.css';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import ComparisonBar from '../../Components/ComparisonBar/ComparisonBar';
 import DriverAvatar from '../../Components/DriverAvatar/DriverAvatar';
 import DriverSelect from '../../Components/DriverSelect/DriverSelect';
-import { standings } from '../../data/drivers';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import EmptyState from '../../Components/EmptyState/EmptyState';
+import { useF1Data } from '../../hooks/useF1Data';
 import { getLastName } from '../../utils/names';
 import type { Driver } from '../../types/f1';
 import '../../styles/compare.css';
@@ -18,7 +21,6 @@ interface StatRow {
   prefix: string;
 }
 
-// Each object describes one row of the comparison
 const statRows: StatRow[] = [
   { key: 'points', label: 'Points', higherIsBetter: true, prefix: '' },
   { key: 'wins', label: 'Wins', higherIsBetter: true, prefix: '' },
@@ -27,7 +29,6 @@ const statRows: StatRow[] = [
   { key: 'bestFinish', label: 'Best Finish', higherIsBetter: false, prefix: 'P' },
 ];
 
-// Works out the bar widths (in %) and who wins one stat
 function compareStat(
   valueA: number,
   valueB: number,
@@ -39,24 +40,21 @@ function compareStat(
 
   if (higherIsBetter) {
     const max = Math.max(valueA, valueB);
-
-    // If both are 0, dividing by max would give NaN, so keep the bars empty
     if (max > 0) {
       widthA = (valueA / max) * 100;
       widthB = (valueB / max) * 100;
     }
-
     if (valueA > valueB) {
       winner = 'a';
     } else if (valueB > valueA) {
       winner = 'b';
     }
   } else {
-    // Lower is better (P1 beats P4), so the maths is the other way round
     const min = Math.min(valueA, valueB);
-    widthA = (min / valueA) * 100;
-    widthB = (min / valueB) * 100;
-
+    if (valueA > 0 && valueB > 0) {
+      widthA = (min / valueA) * 100;
+      widthB = (min / valueB) * 100;
+    }
     if (valueA < valueB) {
       winner = 'a';
     } else if (valueB < valueA) {
@@ -67,7 +65,6 @@ function compareStat(
   return { widthA, widthB, winner };
 }
 
-// A small component used only on this page
 function MatchupSide({
   driver,
   align,
@@ -89,21 +86,55 @@ function MatchupSide({
 }
 
 function Compare() {
-  const [savedAId, setDriverAId] = useLocalStorage('f1hub:compareA', standings[0].id);
-const [savedBId, setDriverBId] = useLocalStorage('f1hub:compareB', standings[1].id);
+  const { loading, error, refresh, standings, seasonYear, ensureSeasonResults } =
+    useF1Data();
 
-// If a saved id is not a real driver any more, fall back to the default
-const driverAId = standings.some((d) => d.id === savedAId)
-  ? savedAId
-  : standings[0].id;
-const driverBId = standings.some((d) => d.id === savedBId)
-  ? savedBId
-  : standings[1].id;
+  useEffect(() => {
+    if (!loading && standings.length > 0) {
+      void ensureSeasonResults();
+    }
+  }, [loading, standings.length, ensureSeasonResults]);
+
+  const defaultA = standings[0]?.id ?? '';
+  const defaultB = standings[1]?.id ?? '';
+  const [savedAId, setDriverAId] = useLocalStorage('f1hub:compareA', defaultA);
+  const [savedBId, setDriverBId] = useLocalStorage('f1hub:compareB', defaultB);
+
+  if (loading && standings.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && standings.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load drivers for comparison"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
+
+  if (standings.length < 2) {
+    return (
+      <EmptyState
+        title="Comparison unavailable"
+        message="At least two drivers are needed to compare stats."
+      />
+    );
+  }
+
+  const driverAId = standings.some((d) => d.id === savedAId)
+    ? savedAId
+    : standings[0].id;
+  const driverBId = standings.some((d) => d.id === savedBId && d.id !== driverAId)
+    ? savedBId
+    : (standings.find((d) => d.id !== driverAId) ?? standings[1]).id;
 
   const driverA = standings.find((d) => d.id === driverAId) ?? standings[0];
   const driverB = standings.find((d) => d.id === driverBId) ?? standings[1];
 
-  // A driver can't be compared with himself, so each list hides the other's pick
   const optionsA = standings.filter((d) => d.id !== driverBId);
   const optionsB = standings.filter((d) => d.id !== driverAId);
 
@@ -123,7 +154,6 @@ const driverBId = standings.some((d) => d.id === savedBId)
   const winsB = rows.filter((row) => row.winner === 'b').length;
 
   let verdict = 'All square';
-
   if (winsA > winsB) {
     verdict = `${getLastName(driverA.name)} leads ${winsA}–${winsB}`;
   } else if (winsB > winsA) {
@@ -140,7 +170,7 @@ const driverBId = standings.some((d) => d.id === savedBId)
       <header className="page-header">
         <h1 className="page-title">Compare</h1>
         <p className="page-subtitle">
-          Pick two drivers and see who has the edge · 2026 season
+          Pick two drivers and see who has the edge · {seasonYear} season
         </p>
       </header>
 

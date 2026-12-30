@@ -1,13 +1,40 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import DriverAvatar from '../../Components/DriverAvatar/DriverAvatar';
 import StatCard from '../../Components/StatCard/StatCard';
-import { drivers, standings } from '../../data/drivers';
-import { teams } from '../../data/teams';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import EmptyState from '../../Components/EmptyState/EmptyState';
+import { useF1Data } from '../../hooks/useF1Data';
 import '../../styles/profile.css';
 import '../../styles/cards.css';
 
 function DriverProfile() {
   const { driverId } = useParams();
+  const { loading, error, refresh, drivers, standings, teams, ensureSeasonResults } =
+    useF1Data();
+
+  useEffect(() => {
+    if (!loading && drivers.length > 0) {
+      void ensureSeasonResults();
+    }
+  }, [loading, drivers.length, ensureSeasonResults]);
+
+  if (loading && drivers.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && drivers.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load driver profile"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
+
   const driver = drivers.find((d) => d.id === driverId);
 
   if (!driver) {
@@ -40,7 +67,7 @@ function DriverProfile() {
         position === 1
           ? 'Championship leader'
           : `${leader.points - driver.points} pts behind leader`,
-      progress: (driver.points / leader.points) * 100,
+      progress: leader.points > 0 ? (driver.points / leader.points) * 100 : 0,
     },
     { label: 'Wins', value: driver.wins },
     { label: 'Podiums', value: driver.podiums },
@@ -55,7 +82,7 @@ function DriverProfile() {
       </Link>
 
       <section className="profile-hero">
-        <span className="profile-number">{driver.number}</span>
+        <span className="profile-number">{driver.number || '—'}</span>
 
         <div className="profile-hero-content">
           <div className="profile-identity">
@@ -66,15 +93,15 @@ function DriverProfile() {
           <p className="driver-first-name">{firstName}</p>
           <h1 className="profile-last-name">{lastName}</h1>
           <p className="card-muted">
-  {team ? (
-    <Link to={`/teams/${team.id}`} className="inline-link">
-      {driver.team}
-    </Link>
-  ) : (
-    driver.team
-  )}{' '}
-  · {driver.nationality} ({driver.flag})
-</p>
+            {team ? (
+              <Link to={`/teams/${team.id}`} className="inline-link">
+                {driver.team}
+              </Link>
+            ) : (
+              driver.team
+            )}{' '}
+            · {driver.nationality} ({driver.flag})
+          </p>
         </div>
       </section>
 

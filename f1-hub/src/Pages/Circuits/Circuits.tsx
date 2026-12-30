@@ -3,7 +3,8 @@ import EmptyState from '../../Components/EmptyState/EmptyState';
 import CircuitCard from '../../Components/CircuitCard/CircuitCard';
 import FilterChips from '../../Components/FilterChips/FilterChips';
 import SearchBar from '../../Components/SearchBar/SearchBar';
-import { circuits } from '../../data/circuits';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import { useF1Data } from '../../hooks/useF1Data';
 import '../../styles/circuits.css';
 import '../../styles/cards.css';
 
@@ -14,8 +15,25 @@ const sortOptions = [
 ];
 
 function Circuits() {
+  const { loading, error, refresh, circuits, seasonYear } = useF1Data();
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('calendar');
+
+  if (loading && circuits.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && circuits.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load circuits"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
 
   const filteredCircuits = circuits.filter((circuit) => {
     const searchableText =
@@ -24,7 +42,6 @@ function Circuits() {
     return searchableText.includes(searchTerm.toLowerCase());
   });
 
-  // Sort a copy, so the original array stays untouched
   const sortedCircuits = [...filteredCircuits];
 
   if (sortBy === 'length') {
@@ -38,7 +55,7 @@ function Circuits() {
       <header className="page-header">
         <h1 className="page-title">Circuits</h1>
         <p className="page-subtitle">
-          {sortedCircuits.length} circuits · 2026 season
+          {sortedCircuits.length} circuits · {seasonYear} season
         </p>
       </header>
 
@@ -56,23 +73,19 @@ function Circuits() {
       />
 
       {sortedCircuits.length === 0 ? (
-  <EmptyState
-    title="No circuits found"
-    message="Try another circuit, city or country."
-    actionLabel="Clear search"
-    onAction={() => setSearchTerm('')}
-  />
-) : (
+        <EmptyState
+          title="No circuits found"
+          message="Try another circuit, city or country."
+          actionLabel="Clear search"
+          onAction={() => setSearchTerm('')}
+        />
+      ) : (
         <div className="circuits-grid">
           {sortedCircuits.map((circuit) => (
             <CircuitCard key={circuit.id} circuit={circuit} />
           ))}
         </div>
       )}
-
-      <p className="card-note">
-        Track layouts are simplified hand-drawn schematics, not to scale.
-      </p>
     </div>
   );
 }

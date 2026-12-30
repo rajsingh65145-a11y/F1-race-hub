@@ -1,14 +1,26 @@
 import { buildTrackPath } from '../../utils/trackPath';
-import type { CircuitData } from '../../types/f1';
+import type { CircuitData, TrackPoint } from '../../types/f1';
 
 interface TrackLayoutProps {
   circuit: CircuitData;
   animated?: boolean;
 }
 
+const FALLBACK_LAYOUT: TrackPoint[] = [
+  [20, 70],
+  [20, 35],
+  [35, 20],
+  [70, 20],
+  [82, 38],
+  [78, 65],
+  [60, 78],
+  [35, 78],
+];
+
 function TrackLayout({ circuit, animated = false }: TrackLayoutProps) {
-  const start = circuit.layout[0];
-  const pathData = buildTrackPath(circuit.layout);
+  const points = circuit.layout.length > 0 ? circuit.layout : FALLBACK_LAYOUT;
+  const start = points[0];
+  const pathData = buildTrackPath(points);
 
   return (
     <svg

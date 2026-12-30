@@ -1,13 +1,46 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import DriverCard from '../../Components/DriverCard/DriverCard';
 import StatCard from '../../Components/StatCard/StatCard';
-import { constructorStandings } from '../../data/teams';
-import { standings } from '../../data/drivers';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import EmptyState from '../../Components/EmptyState/EmptyState';
+import { useF1Data } from '../../hooks/useF1Data';
 import '../../styles/profile.css';
 import '../../styles/cards.css';
 
 function TeamDetail() {
   const { teamId } = useParams();
+  const {
+    loading,
+    error,
+    refresh,
+    constructorStandings,
+    standings,
+    ensureSeasonResults,
+  } = useF1Data();
+
+  useEffect(() => {
+    if (!loading && constructorStandings.length > 0) {
+      void ensureSeasonResults();
+    }
+  }, [loading, constructorStandings.length, ensureSeasonResults]);
+
+  if (loading && constructorStandings.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && constructorStandings.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load team details"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
+
   const team = constructorStandings.find((t) => t.id === teamId);
 
   if (!team) {
@@ -32,17 +65,16 @@ function TeamDetail() {
         position === 1
           ? 'Championship leader'
           : `${leader.points - team.points} pts behind leader`,
-      progress: (team.points / leader.points) * 100,
+      progress: leader.points > 0 ? (team.points / leader.points) * 100 : 0,
     },
     { label: 'Wins', value: team.wins },
     { label: 'Podiums', value: team.podiums },
     { label: 'Poles', value: team.poles },
   ];
 
-  // How much of the team's points each driver scored
   const shares = team.drivers.map((driver) => ({
-    driver: driver,
-    percent: (driver.points / team.points) * 100,
+    driver,
+    percent: team.points > 0 ? (driver.points / team.points) * 100 : 0,
   }));
 
   return (
@@ -58,7 +90,7 @@ function TeamDetail() {
           <span className="driver-position">P{position}</span>
           <p className="profile-kicker">{team.country}</p>
           <h1 className="profile-last-name">{team.name}</h1>
-          <p className="card-muted">{team.engine} power unit</p>
+          <p className="card-muted">{team.country} constructor</p>
         </div>
       </section>
 
@@ -74,31 +106,33 @@ function TeamDetail() {
         ))}
       </section>
 
-      <section className="profile-section">
-        <h2 className="section-title">Points contribution</h2>
+      {shares.length > 0 && (
+        <section className="profile-section">
+          <h2 className="section-title">Points contribution</h2>
 
-        <div className="split-bar">
-          {shares.map((share, index) => (
-            <div
-              key={share.driver.id}
-              className={`split-segment-${index}`}
-              style={{ width: `${share.percent}%` }}
-            ></div>
-          ))}
-        </div>
+          <div className="split-bar">
+            {shares.map((share, index) => (
+              <div
+                key={share.driver.id}
+                className={`split-segment-${index}`}
+                style={{ width: `${share.percent}%` }}
+              ></div>
+            ))}
+          </div>
 
-        <ul className="split-legend">
-          {shares.map((share, index) => (
-            <li key={share.driver.id}>
-              <span className={`split-dot split-dot-${index}`}></span>
-              <strong>{share.driver.name}</strong>
-              <span className="split-points">
-                {share.driver.points} pts · {Math.round(share.percent)}%
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+          <ul className="split-legend">
+            {shares.map((share, index) => (
+              <li key={share.driver.id}>
+                <span className={`split-dot split-dot-${index}`}></span>
+                <strong>{share.driver.name}</strong>
+                <span className="split-points">
+                  {share.driver.points} pts · {Math.round(share.percent)}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="profile-section">
         <h2 className="section-title">Drivers</h2>

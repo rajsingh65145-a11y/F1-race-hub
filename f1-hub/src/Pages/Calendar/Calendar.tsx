@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import FilterChips from '../../Components/FilterChips/FilterChips';
 import RaceCard from '../../Components/RaceCard/RaceCard';
-import { races } from '../../data/races';
-import { drivers } from '../../data/drivers';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import EmptyState from '../../Components/EmptyState/EmptyState';
+import { useF1Data } from '../../hooks/useF1Data';
 import '../../styles/calendar.css';
 import '../../styles/cards.css';
 
@@ -13,13 +14,29 @@ const statusOptions = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
-// These don't depend on state, so they are calculated once (outside the component)
-const completedCount = races.filter((race) => race.status === 'completed').length;
-const upcomingCount = races.filter((race) => race.status === 'upcoming').length;
-const nextRace = races.find((race) => race.status === 'upcoming');
-
 function Calendar() {
+  const { loading, error, refresh, races, drivers, seasonYear } = useF1Data();
   const [statusFilter, setStatusFilter] = useState('all');
+
+  if (loading && races.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && races.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load race calendar"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
+
+  const completedCount = races.filter((race) => race.status === 'completed').length;
+  const upcomingCount = races.filter((race) => race.status === 'upcoming').length;
+  const nextRace = races.find((race) => race.status === 'upcoming');
 
   const filteredRaces = races.filter(
     (race) => statusFilter === 'all' || race.status === statusFilter
@@ -30,7 +47,7 @@ function Calendar() {
       <header className="page-header">
         <h1 className="page-title">Race Calendar</h1>
         <p className="page-subtitle">
-          {completedCount} completed · {upcomingCount} upcoming · 2026 season
+          {completedCount} completed · {upcomingCount} upcoming · {seasonYear} season
         </p>
       </header>
 
@@ -40,21 +57,33 @@ function Calendar() {
         onSelect={setStatusFilter}
       />
 
-      <div className="calendar-grid">
-        {filteredRaces.map((race) => {
-          const winnerId = race.results ? race.results[0].driverId : null;
-          const winner = drivers.find((driver) => driver.id === winnerId);
+      {filteredRaces.length === 0 ? (
+        <EmptyState
+          title="No races match this filter"
+          message="Try selecting another status filter."
+          actionLabel="Show all races"
+          onAction={() => setStatusFilter('all')}
+        />
+      ) : (
+        <div className="calendar-grid">
+          {filteredRaces.map((race) => {
+            const winnerId =
+              race.results && race.results.length > 0
+                ? race.results[0].driverId
+                : null;
+            const winner = drivers.find((driver) => driver.id === winnerId);
 
-          return (
-            <RaceCard
-              key={race.id}
-              race={race}
-              winner={winner}
-              isNext={Boolean(nextRace && race.id === nextRace.id)}
-            />
-          );
-        })}
-      </div>
+            return (
+              <RaceCard
+                key={race.id}
+                race={race}
+                winner={winner}
+                isNext={Boolean(nextRace && race.id === nextRace.id)}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

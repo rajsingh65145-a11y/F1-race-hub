@@ -59,7 +59,8 @@ function LiveLeaderboard({ rows, drivers, favouriteId }: LiveLeaderboardProps) {
   className={`${car.retired ? 'row-out' : ''} ${
     car.driverId === favouriteId ? 'row-favourite' : ''
   }`}
->                <td className="standings-position">{car.position}</td>
+>
+                <td className="standings-position">{car.position}</td>
 
                 <td>
                   <div className="standings-driver-info">

@@ -1,14 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import DriverCard from '../../Components/DriverCard/DriverCard';
 import SearchBar from '../../Components/SearchBar/SearchBar';
 import StandingsTable from '../../Components/StandingsTable/StandingsTable';
 import EmptyState from '../../Components/EmptyState/EmptyState';
-import { drivers, standings } from '../../data/drivers';
+import PageLoader from '../../Components/PageLoader/PageLoader';
+import { useF1Data } from '../../hooks/useF1Data';
 import '../../styles/drivers.css';
 import '../../styles/cards.css';
-
-// Doesn't depend on state, so it is calculated once (outside the component)
-const teams = ['All', ...new Set(drivers.map((driver) => driver.team))];
 
 const views = [
   { id: 'cards', label: 'Cards' },
@@ -16,9 +14,38 @@ const views = [
 ];
 
 function Drivers() {
+  const { loading, error, refresh, drivers, standings, seasonYear, ensureSeasonResults } =
+    useF1Data();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTeam, setSelectedTeam] = useState('All');
   const [view, setView] = useState('cards');
+
+  useEffect(() => {
+    if (!loading && drivers.length > 0) {
+      void ensureSeasonResults();
+    }
+  }, [loading, drivers.length, ensureSeasonResults]);
+
+  const teams = useMemo(
+    () => ['All', ...new Set(drivers.map((driver) => driver.team))],
+    [drivers]
+  );
+
+  if (loading && drivers.length === 0) {
+    return <PageLoader />;
+  }
+
+  if (error && drivers.length === 0) {
+    return (
+      <EmptyState
+        icon="⚠️"
+        title="Unable to load drivers"
+        message={error}
+        actionLabel="Retry"
+        onAction={refresh}
+      />
+    );
+  }
 
   const filteredDrivers = standings.filter((driver) => {
     const matchesSearch = driver.name
@@ -31,21 +58,19 @@ function Drivers() {
 
   let content;
 
-
   if (filteredDrivers.length === 0) {
-  content = (
-    <EmptyState
-      title="No drivers found"
-      message="Try a different name, or choose another team."
-      actionLabel="Clear filters"
-      onAction={() => {
-        setSearchTerm('');
-        setSelectedTeam('All');
-      }}
-    />
-  );
-}
-  else if (view === 'cards') {
+    content = (
+      <EmptyState
+        title="No drivers found"
+        message="Try a different name, or choose another team."
+        actionLabel="Clear filters"
+        onAction={() => {
+          setSearchTerm('');
+          setSelectedTeam('All');
+        }}
+      />
+    );
+  } else if (view === 'cards') {
     content = (
       <div className="drivers-grid">
         {filteredDrivers.map((driver) => (
@@ -58,9 +83,7 @@ function Drivers() {
       </div>
     );
   } else {
-    content = (
-      <StandingsTable drivers={filteredDrivers} standings={standings} />
-    );
+    content = <StandingsTable drivers={filteredDrivers} standings={standings} />;
   }
 
   return (
@@ -68,7 +91,7 @@ function Drivers() {
       <header className="page-header">
         <h1 className="page-title">Drivers</h1>
         <p className="page-subtitle">
-          {filteredDrivers.length} drivers · 2026 season
+          {filteredDrivers.length} drivers · {seasonYear} season
         </p>
       </header>
 

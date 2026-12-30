@@ -8,9 +8,9 @@ interface CircuitCardProps {
 
 function CircuitCard({ circuit }: CircuitCardProps) {
   const stats = [
-    { label: 'Length', value: `${circuit.length} km` },
-    { label: 'Laps', value: circuit.laps },
-    { label: 'Turns', value: circuit.corners },
+    { label: 'Length', value: circuit.length > 0 ? `${circuit.length} km` : '—' },
+    { label: 'Laps', value: circuit.laps > 0 ? circuit.laps : '—' },
+    { label: 'Turns', value: circuit.corners > 0 ? circuit.corners : '—' },
   ];
 
   return (
