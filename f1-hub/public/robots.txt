@@ -1,0 +1,9 @@
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+
+User-agent: *
+Allow: /
+Disallow: /admin
+
+Sitemap: https://f1-race-hub-f1-hub-ho8h.vercel.app/sitemap.xml
