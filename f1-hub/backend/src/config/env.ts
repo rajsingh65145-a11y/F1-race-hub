@@ -22,6 +22,8 @@ export interface AppEnvironment {
   smtpPass: string;
   smtpFrom: string;
   brevoApiKey: string;
+  emailWebhookUrl: string;
+  emailWebhookSecret: string;
 }
 
 const DEV_EPHEMERAL_ACCESS_SECRET = randomBytes(32).toString('hex');
@@ -63,6 +65,8 @@ export function getEnvConfig(): AppEnvironment {
     smtpPass: process.env.SMTP_PASS ?? '',
     smtpFrom: (process.env.SMTP_FROM ?? '').trim(),
     brevoApiKey: (process.env.BREVO_API_KEY ?? '').trim(),
+    emailWebhookUrl: (process.env.EMAIL_WEBHOOK_URL ?? '').trim(),
+    emailWebhookSecret: process.env.EMAIL_WEBHOOK_SECRET ?? '',
   };
 }
 

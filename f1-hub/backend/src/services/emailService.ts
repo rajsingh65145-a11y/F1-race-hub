@@ -205,9 +205,58 @@ async function sendViaBrevoHttps(
   }
 }
 
+async function sendViaEmailWebhook(
+  payload: PasswordResetEmailPayload
+): Promise<void> {
+  const { emailWebhookUrl, emailWebhookSecret } = getEnvConfig();
+
+  const response = await fetch(emailWebhookUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json',
+    },
+    body: JSON.stringify({
+      secret: emailWebhookSecret,
+      to: payload.to,
+      subject: 'F1 Race Hub - Password Reset Verification Code',
+      text: buildPasswordResetOtpEmailText(payload),
+      html: buildPasswordResetOtpEmailHtml(payload),
+    }),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  if (!response.ok) {
+    throw Object.assign(
+      new Error(`Email webhook failed with status ${response.status}`),
+      { code: `WEBHOOK_HTTP_${response.status}` }
+    );
+  }
+
+  try {
+    const data = (await response.json()) as { ok?: boolean; error?: string };
+    if (data && data.ok === false) {
+      throw Object.assign(new Error(data.error || 'Email webhook rejected request'), {
+        code: 'WEBHOOK_REJECTED',
+      });
+    }
+  } catch (err) {
+    if (err instanceof Error && 'code' in err) {
+      throw err;
+    }
+    // Non-JSON 2xx response is accepted
+  }
+}
+
 const nodemailerEmailService: EmailServiceAdapter = {
   async sendPasswordResetOtp(payload: PasswordResetEmailPayload): Promise<void> {
-    const { brevoApiKey, smtpFrom } = getEnvConfig();
+    const { emailWebhookUrl, brevoApiKey, smtpFrom } = getEnvConfig();
+
+    if (emailWebhookUrl) {
+      await sendViaEmailWebhook(payload);
+      return;
+    }
 
     if (brevoApiKey) {
       await sendViaBrevoHttps(payload);
@@ -226,7 +275,10 @@ const nodemailerEmailService: EmailServiceAdapter = {
   },
 
   async verifyConfiguration(): Promise<boolean> {
-    const { brevoApiKey, smtpFrom, smtpUser } = getEnvConfig();
+    const { emailWebhookUrl, brevoApiKey, smtpFrom, smtpUser } = getEnvConfig();
+    if (emailWebhookUrl) {
+      return true;
+    }
     if (brevoApiKey) {
       return Boolean(parseSenderAddress(smtpFrom, smtpUser).email);
     }
