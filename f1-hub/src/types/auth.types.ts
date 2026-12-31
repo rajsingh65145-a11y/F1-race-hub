@@ -21,3 +21,22 @@ export interface RegisterPayload {
   email: string;
   password: string;
 }
+
+export interface ForgotPasswordPayload {
+  email: string;
+}
+
+export interface VerifyResetOtpPayload {
+  email: string;
+  otp: string;
+}
+
+export interface VerifyResetOtpResult {
+  resetToken: string;
+  expiresInMinutes: number;
+}
+
+export interface ResetPasswordPayload {
+  resetToken: string;
+  newPassword: string;
+}

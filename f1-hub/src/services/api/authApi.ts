@@ -3,7 +3,10 @@ import type {
   AuthUser,
   LoginCredentials,
   RegisterPayload,
+  ResetPasswordPayload,
   UserRole,
+  VerifyResetOtpPayload,
+  VerifyResetOtpResult,
 } from '../../types/auth.types';
 
 export async function registerAccount(payload: RegisterPayload): Promise<AuthUser> {
@@ -71,4 +74,44 @@ export async function deleteUserById(userId: string): Promise<void> {
   await requestBackend(`/users/${userId}`, {
     method: 'DELETE',
   });
+}
+
+export async function requestPasswordReset(email: string): Promise<string> {
+  const res = await requestBackend<unknown>('/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+    retryOnExpired: false,
+  });
+  return (
+    res.message ||
+    'If an account with that email exists, a verification code has been sent.'
+  );
+}
+
+export async function verifyResetOtp(
+  payload: VerifyResetOtpPayload
+): Promise<VerifyResetOtpResult> {
+  const res = await requestBackend<VerifyResetOtpResult>(
+    '/auth/verify-reset-otp',
+    {
+      method: 'POST',
+      body: payload,
+      retryOnExpired: false,
+    }
+  );
+  return res.data!;
+}
+
+export async function resetPasswordWithToken(
+  payload: ResetPasswordPayload
+): Promise<string> {
+  const res = await requestBackend<unknown>('/auth/reset-password', {
+    method: 'POST',
+    body: payload,
+    retryOnExpired: false,
+  });
+  return (
+    res.message ||
+    'Password has been reset successfully. Please sign in with your new password.'
+  );
 }

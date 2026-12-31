@@ -1,18 +1,24 @@
 import { Router } from 'express';
 import {
+  handleForgotPassword,
   handleGetCsrfToken,
   handleGetMe,
   handleLogin,
   handleLogout,
   handleRefresh,
   handleRegister,
+  handleResetPassword,
+  handleVerifyResetOtp,
 } from '../controllers/authController.js';
 import { authenticateUser } from '../middleware/authMiddleware.js';
 import {
+  forgotPasswordLimiter,
   generalApiLimiter,
   loginLimiter,
   refreshLimiter,
   registerLimiter,
+  resetPasswordLimiter,
+  verifyOtpLimiter,
 } from '../middleware/rateLimiter.js';
 import { methodNotAllowed } from '../utils/httpError.js';
 
@@ -46,6 +52,21 @@ authRouter
 authRouter
   .route('/logout')
   .post(generalApiLimiter, handleLogout)
+  .all(methodNotAllowed(['POST']));
+
+authRouter
+  .route('/forgot-password')
+  .post(forgotPasswordLimiter, handleForgotPassword)
+  .all(methodNotAllowed(['POST']));
+
+authRouter
+  .route('/verify-reset-otp')
+  .post(verifyOtpLimiter, handleVerifyResetOtp)
+  .all(methodNotAllowed(['POST']));
+
+authRouter
+  .route('/reset-password')
+  .post(resetPasswordLimiter, handleResetPassword)
   .all(methodNotAllowed(['POST']));
 
 export default authRouter;

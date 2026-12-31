@@ -24,6 +24,7 @@
     "test:cache": "tsx src/tests/f1CacheServiceTests.ts",
     "test:f1": "tsx src/tests/f1ProxyTests.ts",
     "test:auth": "tsx src/tests/authTests.ts",
+    "test:password-reset": "tsx src/tests/passwordResetTests.ts",
     "test:rate-limit": "tsx src/tests/rateLimitTests.ts",
     "test:logger": "tsx src/tests/requestLoggerTests.ts",
     "test:health": "tsx src/tests/healthTests.ts",
@@ -43,7 +44,8 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.14.1"
+    "mongoose": "^9.14.1",
+    "nodemailer": "^11.4.1"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -52,6 +54,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.13.10",
+    "@types/nodemailer": "^8.0.2",
     "prisma": "^6.19.3",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"

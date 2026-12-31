@@ -14,6 +14,11 @@ import {
   refreshAuthSession,
   registerUser,
 } from '../services/authService.js';
+import {
+  requestPasswordReset,
+  resetPassword,
+  verifyPasswordResetOtp,
+} from '../services/passwordResetService.js';
 
 function getAuthCookieOptions(maxAgeMs: number): CookieOptions {
   const isProd = getEnvConfig().nodeEnv === 'production';
@@ -124,5 +129,40 @@ export async function handleLogout(req: Request, res: Response): Promise<void> {
   res.status(200).json({
     success: true,
     message: 'Logged out successfully.',
+  });
+}
+
+export async function handleForgotPassword(
+  req: Request,
+  res: Response
+): Promise<void> {
+  const result = await requestPasswordReset(req.body);
+  res.status(200).json({
+    success: true,
+    message: result.message,
+  });
+}
+
+export async function handleVerifyResetOtp(
+  req: Request,
+  res: Response
+): Promise<void> {
+  const result = await verifyPasswordResetOtp(req.body);
+  res.status(200).json({
+    success: true,
+    data: result,
+  });
+}
+
+export async function handleResetPassword(
+  req: Request,
+  res: Response
+): Promise<void> {
+  const result = await resetPassword(req.body);
+  clearAuthCookies(res);
+
+  res.status(200).json({
+    success: true,
+    message: result.message,
   });
 }

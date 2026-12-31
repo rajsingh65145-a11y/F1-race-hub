@@ -72,3 +72,21 @@ export const refreshLimiter = createRateLimiter({
   windowMs: FIFTEEN_MINUTES_MS,
   limit: 30,
 });
+
+// Forgot password: 5 requests per 15 minutes per IP
+export const forgotPasswordLimiter = createRateLimiter({
+  windowMs: FIFTEEN_MINUTES_MS,
+  limit: 5,
+});
+
+// Verify reset OTP: 10 requests per 15 minutes per IP
+export const verifyOtpLimiter = createRateLimiter({
+  windowMs: FIFTEEN_MINUTES_MS,
+  limit: 10,
+});
+
+// Reset password: 10 requests per 15 minutes per IP
+export const resetPasswordLimiter = createRateLimiter({
+  windowMs: FIFTEEN_MINUTES_MS,
+  limit: 10,
+});

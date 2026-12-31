@@ -100,6 +100,138 @@
   color: var(--color-accent);
 }
 
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-forgot-link {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-forgot-link:hover {
+  color: var(--color-accent);
+}
+
+.auth-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: var(--space-md);
+}
+
+.auth-step {
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg);
+}
+
+.auth-step.is-active {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+  background-color: rgba(225, 6, 0, 0.12);
+}
+
+.auth-banner {
+  margin-bottom: var(--space-md);
+}
+
+.auth-success {
+  padding: 10px 14px;
+  background-color: rgba(34, 197, 94, 0.12);
+  border: 1px solid #22c55e;
+  border-radius: var(--radius);
+  color: #86efac;
+  font-size: 0.88rem;
+}
+
+.auth-helper-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.auth-otp-input {
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.45em;
+}
+
+.auth-resend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.auth-secondary-btn {
+  padding: 8px 14px;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.auth-secondary-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.auth-secondary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.auth-text-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-text-btn:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: var(--space-md);
+  }
+
+  .auth-steps {
+    gap: 6px;
+  }
+
+  .auth-step {
+    font-size: 0.7rem;
+    padding: 5px 4px;
+  }
+}
+
 /* Navbar auth controls */
 .navbar-auth {
   display: flex;

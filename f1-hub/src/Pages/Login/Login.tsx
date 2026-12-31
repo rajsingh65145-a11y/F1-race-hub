@@ -81,9 +81,14 @@ function Login() {
           </div>
 
           <div className="auth-field">
-            <label className="auth-label" htmlFor="login-password">
-              Password
-            </label>
+            <div className="auth-label-row">
+              <label className="auth-label" htmlFor="login-password">
+                Password
+              </label>
+              <Link to="/forgot-password" className="auth-forgot-link">
+                Forgot Password?
+              </Link>
+            </div>
             <input
               id="login-password"
               type="password"

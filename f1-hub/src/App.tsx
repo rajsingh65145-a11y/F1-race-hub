@@ -27,6 +27,9 @@ const Garage = lazy(() => import('./Pages/Garage/Garage'));
 const Search = lazy(() => import('./Pages/Search/Search'));
 const Login = lazy(() => import('./Pages/Login/Login'));
 const Register = lazy(() => import('./Pages/Register/Register'));
+const ForgotPassword = lazy(
+  () => import('./Pages/ForgotPassword/ForgotPassword')
+);
 const AdminDashboard = lazy(() => import('./Pages/AdminDashboard/AdminDashboard'));
 const NotFound = lazy(() => import('./Pages/NotFound/NotFound'));
 
@@ -53,6 +56,7 @@ function App() {
               <Routes>
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
 
                 <Route element={<ProtectedRoute />}>
                   <Route path="/" element={<Home />} />

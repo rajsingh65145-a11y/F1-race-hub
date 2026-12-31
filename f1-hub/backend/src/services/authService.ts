@@ -10,7 +10,7 @@ import { HttpError } from '../utils/httpError.js';
 export const ACCESS_COOKIE_NAME = 'f1hub_access';
 export const REFRESH_COOKIE_NAME = 'f1hub_refresh';
 
-const BCRYPT_ROUNDS = 12;
+export const BCRYPT_ROUNDS = 12;
 
 export interface AuthUserPayload {
   id: string;
@@ -241,7 +241,7 @@ function validateName(value: unknown): string {
   return value.trim();
 }
 
-function validateEmail(value: unknown): string {
+export function validateEmail(value: unknown): string {
   if (typeof value !== 'string' || !USER_EMAIL_REGEX.test(value.trim())) {
     throw new HttpError(
       400,
@@ -252,7 +252,7 @@ function validateEmail(value: unknown): string {
   return value.trim().toLowerCase();
 }
 
-function validatePassword(value: unknown): string {
+export function validatePassword(value: unknown): string {
   if (typeof value !== 'string' || value.length < 8 || value.length > 128) {
     throw new HttpError(
       400,

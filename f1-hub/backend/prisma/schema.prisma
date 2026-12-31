@@ -15,16 +15,18 @@ enum UserRole {
 }
 
 model User {
-  id              String        @id @default(uuid())
-  username        String
-  email           String        @unique
-  passwordHash    String?
-  role            UserRole      @default(member)
-  favouriteDriver String?
-  favouriteTeam   String?
-  sessions        AuthSession[]
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id                  String               @id @default(uuid())
+  username            String
+  email               String               @unique
+  passwordHash        String?
+  role                UserRole             @default(member)
+  favouriteDriver     String?
+  favouriteTeam       String?
+  sessions            AuthSession[]
+  passwordResetOtps   PasswordResetOtp[]
+  passwordResetTokens PasswordResetToken[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   @@index([role])
 }
@@ -38,6 +40,33 @@ model AuthSession {
   revokedAt        DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetOtp {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  otpHash   String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
   @@index([expiresAt])

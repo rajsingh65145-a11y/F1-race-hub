@@ -14,6 +14,7 @@ const sectionTitles: Record<string, string> = {
   search: 'Search',
   login: 'Sign In',
   register: 'Register',
+  'forgot-password': 'Forgot Password',
   admin: 'Admin Dashboard',
 };
 

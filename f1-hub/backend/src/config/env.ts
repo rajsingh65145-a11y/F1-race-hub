@@ -15,6 +15,12 @@ export interface AppEnvironment {
   logFile: string;
   jolpicaBaseUrl: string;
   openf1BaseUrl: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  smtpUser: string;
+  smtpPass: string;
+  smtpFrom: string;
 }
 
 const DEV_EPHEMERAL_ACCESS_SECRET = randomBytes(32).toString('hex');
@@ -49,6 +55,12 @@ export function getEnvConfig(): AppEnvironment {
       process.env.JOLPICA_BASE_URL ?? 'https://api.jolpi.ca/ergast/f1/',
     openf1BaseUrl:
       process.env.OPENF1_BASE_URL ?? 'https://api.openf1.org/v1/',
+    smtpHost: (process.env.SMTP_HOST ?? '').trim(),
+    smtpPort: Number(process.env.SMTP_PORT) || 587,
+    smtpSecure: (process.env.SMTP_SECURE ?? 'false').toLowerCase() === 'true',
+    smtpUser: (process.env.SMTP_USER ?? '').trim(),
+    smtpPass: process.env.SMTP_PASS ?? '',
+    smtpFrom: (process.env.SMTP_FROM ?? '').trim(),
   };
 }
 
