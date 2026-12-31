@@ -63,6 +63,9 @@ function createSmtpTransporter(): Transporter {
     host: smtpHost,
     port: smtpPort,
     secure: smtpSecure,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     auth: {
       user: smtpUser,
       pass: smtpPass,
@@ -149,9 +152,68 @@ export function buildPasswordResetOtpEmailText(
   ].join('\n');
 }
 
+function parseSenderAddress(
+  rawFrom: string,
+  fallbackEmail: string
+): { name: string; email: string } {
+  const match = rawFrom.match(/^(?:"?([^"<]+)"?\s*)?<([^>]+)>$/);
+  if (match && match[2]) {
+    return {
+      name: (match[1] ?? '').trim() || 'F1 Race Hub',
+      email: match[2].trim(),
+    };
+  }
+  if (rawFrom.includes('@')) {
+    return { name: 'F1 Race Hub', email: rawFrom.trim() };
+  }
+  return { name: 'F1 Race Hub', email: fallbackEmail.trim() };
+}
+
+async function sendViaBrevoHttps(
+  payload: PasswordResetEmailPayload
+): Promise<void> {
+  const { brevoApiKey, smtpFrom, smtpUser } = getEnvConfig();
+  const sender = parseSenderAddress(smtpFrom, smtpUser);
+  if (!sender.email) {
+    throw Object.assign(new Error('Sender email is not configured.'), {
+      code: 'SENDER_MISSING',
+    });
+  }
+
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      'api-key': brevoApiKey,
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: payload.to, name: payload.username || 'Driver' }],
+      subject: 'F1 Race Hub - Password Reset Verification Code',
+      htmlContent: buildPasswordResetOtpEmailHtml(payload),
+      textContent: buildPasswordResetOtpEmailText(payload),
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+
+  if (!response.ok) {
+    throw Object.assign(
+      new Error(`Brevo API request failed with status ${response.status}`),
+      { code: `BREVO_HTTP_${response.status}` }
+    );
+  }
+}
+
 const nodemailerEmailService: EmailServiceAdapter = {
   async sendPasswordResetOtp(payload: PasswordResetEmailPayload): Promise<void> {
-    const { smtpFrom } = getEnvConfig();
+    const { brevoApiKey, smtpFrom } = getEnvConfig();
+
+    if (brevoApiKey) {
+      await sendViaBrevoHttps(payload);
+      return;
+    }
+
     const transporter = createSmtpTransporter();
 
     await transporter.sendMail({
@@ -164,6 +226,11 @@ const nodemailerEmailService: EmailServiceAdapter = {
   },
 
   async verifyConfiguration(): Promise<boolean> {
+    const { brevoApiKey, smtpFrom, smtpUser } = getEnvConfig();
+    if (brevoApiKey) {
+      return Boolean(parseSenderAddress(smtpFrom, smtpUser).email);
+    }
+
     const summary = getSmtpConfigSummary();
     if (!summary.configured) {
       return false;

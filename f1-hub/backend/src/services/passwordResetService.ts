@@ -360,9 +360,13 @@ export async function requestPasswordReset(
         otp,
         expiresInMinutes: OTP_EXPIRY_MINUTES,
       });
-    } catch {
+    } catch (err) {
       // Never log email addresses, OTPs, or SMTP credentials; do not leak account existence
-      console.error('Password reset email delivery failed.');
+      const errCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? 'UNKNOWN')
+          : 'UNKNOWN';
+      console.error(`Password reset email delivery failed (code=${errCode}).`);
     }
   }
 

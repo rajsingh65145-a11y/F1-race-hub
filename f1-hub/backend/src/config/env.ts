@@ -21,6 +21,7 @@ export interface AppEnvironment {
   smtpUser: string;
   smtpPass: string;
   smtpFrom: string;
+  brevoApiKey: string;
 }
 
 const DEV_EPHEMERAL_ACCESS_SECRET = randomBytes(32).toString('hex');
@@ -61,6 +62,7 @@ export function getEnvConfig(): AppEnvironment {
     smtpUser: (process.env.SMTP_USER ?? '').trim(),
     smtpPass: process.env.SMTP_PASS ?? '',
     smtpFrom: (process.env.SMTP_FROM ?? '').trim(),
+    brevoApiKey: (process.env.BREVO_API_KEY ?? '').trim(),
   };
 }
 
