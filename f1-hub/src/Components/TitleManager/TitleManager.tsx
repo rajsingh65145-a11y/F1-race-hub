@@ -2,6 +2,11 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useF1Data } from '../../hooks/useF1Data';
 
+const SITE_ORIGIN = 'https://f1-race-hub-f1-hub-ho8h.vercel.app';
+const HOME_TITLE = 'F1 Hub – Formula 1 Dashboard | Drivers, Teams & Race Results';
+const DEFAULT_DESCRIPTION =
+  'Explore Formula 1 driver and constructor standings, team profiles, race calendar, circuit guides, head-to-head comparisons, and live race simulation on F1 Hub.';
+
 const sectionTitles: Record<string, string> = {
   drivers: 'Drivers',
   teams: 'Teams',
@@ -17,6 +22,36 @@ const sectionTitles: Record<string, string> = {
   'forgot-password': 'Forgot Password',
   admin: 'Admin Dashboard',
 };
+
+const sectionDescriptions: Record<string, string> = {
+  drivers: 'Browse Formula 1 drivers, career stats, season points, wins, poles, and team details on F1 Hub.',
+  teams: 'Explore Formula 1 constructors, team lineups, championship points, and season performance on F1 Hub.',
+  calendar: 'View the full Formula 1 race calendar, circuit locations, session dates, and weekend results on F1 Hub.',
+  standings: 'Track live Formula 1 Driver and Constructor Championship standings, points progression, and title battles.',
+  circuits: 'Discover Formula 1 circuits with track layouts, lap distances, corner counts, and race history.',
+  compare: 'Compare Formula 1 drivers head-to-head across points, wins, poles, podiums, and season performance.',
+  live: 'Follow a simulated live Formula 1 race with real-time leaderboard updates, tyre strategies, and race events.',
+  garage: 'Manage your saved Formula 1 favorite drivers and teams in My Garage on F1 Hub.',
+  search: 'Search across Formula 1 drivers, constructors, circuits, and Grand Prix races on F1 Hub.',
+  login: 'Sign in to your F1 Hub account to access your personalized Formula 1 dashboard and garage.',
+  register: 'Create an F1 Hub account to explore Formula 1 standings, drivers, teams, and race data.',
+  'forgot-password': 'Reset your F1 Hub account password.',
+  admin: 'F1 Hub administration dashboard.',
+};
+
+function updateMetaContent(selector: string, content: string) {
+  const element = document.querySelector(selector);
+  if (element) {
+    element.setAttribute('content', content);
+  }
+}
+
+function updateCanonicalHref(href: string) {
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) {
+    canonical.setAttribute('href', href);
+  }
+}
 
 function getTitle(
   pathname: string,
@@ -63,10 +98,24 @@ function TitleManager() {
   }
 
   const title = getTitle(pathname, findName);
+  const section = pathname.split('/').filter(Boolean)[0];
+  const pageTitle = title === 'Home' ? HOME_TITLE : `${title} · F1 Hub`;
+  const pageDescription =
+    (section && sectionDescriptions[section]) || DEFAULT_DESCRIPTION;
+  const normalizedPath =
+    pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+  const canonicalUrl = `${SITE_ORIGIN}${normalizedPath}`;
 
   useEffect(() => {
-    document.title = title === 'Home' ? 'F1 Race Hub' : `${title} · F1 Race Hub`;
-  }, [title]);
+    document.title = pageTitle;
+    updateMetaContent('meta[name="description"]', pageDescription);
+    updateMetaContent('meta[property="og:title"]', pageTitle);
+    updateMetaContent('meta[property="og:description"]', pageDescription);
+    updateMetaContent('meta[property="og:url"]', canonicalUrl);
+    updateMetaContent('meta[name="twitter:title"]', pageTitle);
+    updateMetaContent('meta[name="twitter:description"]', pageDescription);
+    updateCanonicalHref(canonicalUrl);
+  }, [pageTitle, pageDescription, canonicalUrl]);
 
   return (
     <p className="visually-hidden" role="status" aria-live="polite">
