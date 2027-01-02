@@ -6,6 +6,7 @@ const SITE_ORIGIN = 'https://f1-race-hub-f1-hub-ho8h.vercel.app';
 const HOME_TITLE = 'F1 Hub – Formula 1 Dashboard | Drivers, Teams & Race Results';
 const DEFAULT_DESCRIPTION =
   'Explore Formula 1 driver and constructor standings, team profiles, race calendar, circuit guides, head-to-head comparisons, and live race simulation on F1 Hub.';
+const AUTH_ROUTES = new Set(['/login', '/register', '/forgot-password']);
 
 const sectionTitles: Record<string, string> = {
   drivers: 'Drivers',
@@ -78,7 +79,7 @@ function getTitle(
 }
 
 function TitleManager() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const { circuits, drivers, races, teams } = useF1Data();
 
   function findName(section: string, id: string): string | null {
@@ -103,8 +104,17 @@ function TitleManager() {
   const pageDescription =
     (section && sectionDescriptions[section]) || DEFAULT_DESCRIPTION;
   const normalizedPath =
-    pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
-  const canonicalUrl = `${SITE_ORIGIN}${normalizedPath}`;
+    pathname === '/' ? '/' : pathname.replace(/\/+$/, '') || '/';
+  const redirectFrom = (state as { from?: string } | null)?.from;
+  const rawCanonicalPath =
+    AUTH_ROUTES.has(normalizedPath) &&
+    typeof redirectFrom === 'string' &&
+    redirectFrom.startsWith('/')
+      ? redirectFrom
+      : normalizedPath;
+  const canonicalPath =
+    rawCanonicalPath === '/' ? '/' : rawCanonicalPath.replace(/\/+$/, '') || '/';
+  const canonicalUrl = `${SITE_ORIGIN}${canonicalPath}`;
 
   useEffect(() => {
     document.title = pageTitle;
